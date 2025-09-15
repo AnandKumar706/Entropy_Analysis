@@ -1,0 +1,45 @@
+import math
+import pefile
+import os
+
+# Function to calculate Shannon entropy
+def shannon_entropy(data):
+    if not data:
+        return 0.0
+    entropy = 0
+    for x in range(256):
+        p_x = float(data.count(bytes([x]))) / len(data)
+        if p_x > 0:
+            entropy += - p_x * math.log2(p_x)
+    return entropy
+
+# Function to analyze PE file and calculate section entropies
+def analyze_pe(file_path):
+    try:
+        pe = pefile.PE(file_path)
+        print(f"\n[+] File: {file_path}")
+        suspicious = False
+
+        for section in pe.sections:
+            entropy = shannon_entropy(section.get_data())
+            name = section.Name.decode(errors="ignore").strip('\x00')
+            print(f"    Section: {name:10} | Entropy: {entropy:.2f}")
+
+            # Simple heuristic: High entropy (>7.0) often means packing/obfuscation
+            if entropy > 7.0:
+                suspicious = True
+
+        if suspicious:
+            print("    ⚠️  Suspicious: High entropy detected (possible packing/obfuscation)")
+        else:
+            print("    ✅ Clean: No suspicious entropy values")
+    except Exception as e:
+        print(f"Error analyzing {file_path}: {e}")
+
+# Directory to scan (put sample EXEs here)
+sample_dir = "samples"
+
+for file in os.listdir(sample_dir):
+    if file.endswith(".exe") or file.endswith(".dll"):
+        analyze_pe(os.path.join(sample_dir, file))
+
